@@ -1,0 +1,63 @@
+CREATE DATABASE IF NOT EXISTS rezerwacje CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE rezerwacje;
+
+CREATE TABLE clients (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(254) NOT NULL,
+  first_name VARCHAR(100) NOT NULL,
+  full_name VARCHAR(201) NOT NULL,
+  surname_prefix CHAR(3) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_client_email (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE slots (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  starts_at DATETIME NOT NULL,
+  ends_at DATETIME NOT NULL,
+  capacity INT UNSIGNED NOT NULL,
+  is_hidden TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CHECK (ends_at > starts_at),
+  CHECK (capacity > 0),
+  KEY idx_slot_start (starts_at),
+  KEY idx_slot_visibility (is_hidden, starts_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE bookings (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id BIGINT UNSIGNED NOT NULL,
+  slot_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_client_booking (client_id),
+  KEY idx_booking_slot (slot_id),
+  CONSTRAINT fk_booking_client FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
+  CONSTRAINT fk_booking_slot FOREIGN KEY (slot_id) REFERENCES slots(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE admins (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(80) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE login_codes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id BIGINT UNSIGNED NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  consumed_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_code_client (client_id, created_at),
+  CONSTRAINT fk_code_client FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE auth_attempts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ip_hash CHAR(64) NOT NULL,
+  attempted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_attempt_ip_time (ip_hash, attempted_at)
+) ENGINE=InnoDB;
